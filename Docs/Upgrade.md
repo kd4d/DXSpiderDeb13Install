@@ -2,7 +2,7 @@
 
 Checked against the running systems, not the draft notes in this repository.
 
-Before the build 940 image is built, replace `WEB_PASS='????????'` in `entrypoint.sh` with the web-console password. That value is also the container Unix password for `sysop`. The steps are in the build 940 deploy notes, section 1b. Do not commit the real password.
+Before the build 940 image is built, replace `WEB_PASS='????????'` in `entrypoint.sh` with the web-console password. That value is also the container Unix password for `sysop`. The cutover steps are in `DEPLOY_BUILD940_VPS.md`: §1b and §3b for the password and every host change, §6a to start `admin.pl`, and §7c to set the `W3LPL-9` DXSpider password after 940 is up. Do not commit the real password.
 
 ## Production VPS (running now)
 
