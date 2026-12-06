@@ -1,6 +1,6 @@
 # DXSpider Debian 13 Installation Guide
 
-This guide walks through deploying [DXSpider](https://github.com/EA3CV/dx-spider) on a Debian 13 VPS using Docker. The install uses two setup scripts: one run as `root`, then one run as `sysop`.
+This guide walks through deploying [DXSpider](https://github.com/EA3CV/dxspider) on a Debian 13 VPS using Docker. The install uses two setup scripts: one run as `root`, then one run as `sysop`.
 
 ## Prerequisites
 
@@ -19,9 +19,14 @@ After deployment:
 
 | Service | Port | Description |
 |---------|------|-------------|
-| Cluster Telnet | 7300 | User login (telnet/SSH client) |
-| Node port | 8001 | Cluster node connections (optional) |
-| Web console | 8080 | Browser-based DXSpider console (ttyd) |
+| Standard Telnet | 23 | User login. Host port 23 is forwarded to container 7300 |
+| Cluster Telnet | 7300 | User login |
+| Alternate user telnet | 7373 | User login. Host port 7373 is forwarded to container 7300 |
+| Incoming node | 3607 | Node login. Host port 3607 is forwarded to container 8001 |
+| Node port | 8001 | Cluster node connections |
+| Web terminal | 8080 | Browser terminal (ttyd + `console.pl`) |
+
+The live production VPS publishes exactly these ports. It does not support port 7381. That port exists only on the upgrade sandbox and is documented in [Upgrade.md](Upgrade.md).
 
 ---
 
@@ -138,16 +143,25 @@ No `????` placeholders. Customize only if you need non-default **external** port
 
 | Line | Purpose |
 |------|---------|
-| `#- "23:7300"` | Map standard telnet port 23 to internal 7300 |
-| `#- "7373:7300"` | Alternative user port |
+| `- "23:7300"` | Standard telnet. Host 23 forwarded to container 7300 (active) |
+| `- "7373:7300"` | Alternate user telnet. Host 7373 forwarded to container 7300 (active) |
 | `- "7300:7300"` | Default user telnet (active) |
-| `#- "3607:8001"` | Example incoming ARCluster node port |
+| `- "3607:8001"` | Incoming node port. Host 3607 forwarded to container 8001 (active) |
 | `- "8001:8001"` | Default node port (active) |
-| `- "8080:8080"` | Web console (active) |
-| `# enable_ipv6: true` | Enable IPv6 on the Docker network (commented by default) |
-| `# - subnet: fd00:172:28::/64` | IPv6 subnet (commented by default) |
+| `- "8080:8080"` | Web terminal, ttyd (active) |
+| `enable_ipv6: true` | IPv6 on the Docker network, same as the production VPS (active) |
+| `- subnet: fd00:172:28::/64` | IPv6 subnet (active) |
 
-Uncomment and edit a mapping to change which host port is published. Internal container ports (`7300`, `8001`, `8080`) must stay aligned with `@listen` in `DXVars.pm` and the `Dockerfile` entrypoint.
+Uncomment and edit a mapping to change which host port is published. Internal cluster ports (`7300`, `8001`) must stay aligned with `@listen` in `DXVars.pm`. Docker publishes these host ports into the container:
+
+| Host port | Container port | Service |
+|-----------|----------------|---------|
+| 23 | 7300 | Standard telnet (users) |
+| 7300 | 7300 | User telnet |
+| 7373 | 7300 | Alternate user telnet |
+| 3607 | 8001 | Incoming node |
+| 8001 | 8001 | Node-to-node |
+| 8080 | 8080 | Web terminal (ttyd) |
 
 ### Listeners.pm
 
@@ -216,6 +230,9 @@ The script will:
 2. Add the official Docker repository and install Docker
 3. Create the `sysop` user (UID 1000) and prompt for a password
 4. Add `sysop` to the `sudo` and `docker` groups
+5. Open host TCP ports **23**, **7300**, and **7373** (users), **3607** and **8001** (node), and **8080** (web terminal)
+
+If the VPS provider has its own firewall or security group, allow those same TCP ports there. Do not open **7381** for this production install. The live system does not support it. See [Upgrade.md](Upgrade.md).
 
 When finished, you should see:
 
@@ -254,8 +271,9 @@ Expected completion message:
 
 ```text
 DXSpider container deployment complete!
-Web console running on port 8080.
-Cluster Telnet running on port 7300.
+User telnet on ports 23, 7300, and 7373 (all forwarded to container 7300).
+Node ports 3607 and 8001 (both forwarded to container 8001).
+Web terminal (ttyd) on port 8080.
 ```
 
 ### Verify the container
@@ -264,7 +282,16 @@ Cluster Telnet running on port 7300.
 docker ps
 ```
 
-You should see the `dxspider` container with ports `7300` and `8080` published.
+You should see the `dxspider` container with these host-to-container mappings:
+
+```text
+0.0.0.0:23->7300/tcp
+0.0.0.0:7300->7300/tcp
+0.0.0.0:7373->7300/tcp
+0.0.0.0:3607->8001/tcp
+0.0.0.0:8001->8001/tcp
+0.0.0.0:8080->8080/tcp
+```
 
 ### Test Telnet locally
 
@@ -287,10 +314,12 @@ exit
 ### Test from your workstation
 
 ```text
+telnet <server-ip> 23
 telnet <server-ip> 7300
+telnet <server-ip> 7373
 ```
 
-### Test the web console
+### Test the web terminal (ttyd)
 
 Open in a browser:
 
@@ -301,6 +330,29 @@ http://<server-ip>:8080
 Use the web console password you substituted for `????????` and the callsign you substituted for `?????` in the `Dockerfile` `ttyd` line.
 
 The `sh/node` command should work once the user database is initialized.
+
+### Host firewall
+
+`setup_root.sh` opens these TCP ports on the Debian host. Docker then forwards each one into the container.
+
+| Port | Purpose |
+|------|---------|
+| 23 | Standard telnet (users), forwarded to container 7300 |
+| 7300 | User telnet |
+| 7373 | Alternate user telnet, forwarded to container 7300 |
+| 3607 | Incoming node, forwarded to container 8001 |
+| 8001 | Node-to-node |
+| 8080 | Web terminal (ttyd) |
+
+If `ufw` is already active, the script runs `ufw allow` for those ports. Otherwise it adds persistent `iptables` INPUT rules. Confirm with:
+
+```bash
+sudo ufw status
+sudo iptables -L INPUT -n | grep -E 'dpt:(23|7300|7373|3607|8001|8080)'
+ss -lnt | grep -E ':23 |:7300 |:7373 |:3607 |:8001 |:8080 '
+```
+
+Port 7381 is not opened. The live production system does not support it.
 
 ---
 
@@ -390,8 +442,8 @@ After `setup_sysop.sh` completes:
 
 | Symptom | Check |
 |---------|-------|
-| Cannot connect on port 7300 | `docker ps`, firewall rules, `docker compose logs` |
-| Web console login fails | Password and callsign in `Dockerfile` `ttyd` line |
+| Cannot connect on 23, 7300, 7373, 3607, 8001, or 8080 | `docker ps` mappings, host firewall, and the provider security group for that TCP port |
+| Web terminal login fails | Password and callsign in `Dockerfile` `ttyd` line |
 | `setup_sysop.sh` waits for files | All four config files must be in `/tmp` |
 | Permission errors | Ensure `sysop` UID is 1000 (`echo $UID`) |
 
@@ -406,6 +458,7 @@ docker compose logs -f
 
 ## References
 
+- [Upgrade notes](Upgrade.md)
 - [DXSpider User Manual](https://wiki.dxcluster.org/wiki/DXSpider_User_Manual)
 - [DXSpider Filtering Manual](https://wiki.dxcluster.org/wiki/DXSpider_Filtering_Manual)
-- [EA3CV dx-spider (mojo branch)](https://github.com/EA3CV/dx-spider)
+- [EA3CV dxspider (mojo branch)](https://github.com/EA3CV/dxspider)

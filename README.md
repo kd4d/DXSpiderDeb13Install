@@ -1,6 +1,6 @@
 # DXSpiderDeb13Install
 
-Docker-based installation scripts and configuration templates for running [DXSpider](https://github.com/EA3CV/dx-spider) on a **Debian 13** VPS.
+Docker-based installation scripts and configuration templates for running [DXSpider](https://github.com/EA3CV/dxspider) on a **Debian 13** VPS.
 
 This repository packages a two-phase host setup (`root` then `sysop`) that installs Docker, builds a DXSpider container from the upstream `mojo` branch, and exposes cluster telnet and a web console.
 
@@ -16,6 +16,7 @@ This repository packages a two-phase host setup (`root` then `sysop`) that insta
 | `Listeners.pm` | Optional listener overrides |
 | `issue` / `motd` | Login banner and message of the day |
 | `Docs/InstallationGuide.md` | Full step-by-step installation instructions |
+| `Docs/Upgrade.md` | Upgrade port map: production ports plus DXWeb Admin 7381 |
 
 ## Quick Start
 
@@ -23,7 +24,7 @@ This repository packages a two-phase host setup (`root` then `sysop`) that insta
 2. **Upload** all six deploy files to `/tmp` on your VPS: `setup_root.sh`, `setup_sysop.sh`, `Dockerfile`, `docker-compose.yml`, `DXVars.pm`, `Listeners.pm`.
 3. **As root:** `chmod +x /tmp/*.sh && /tmp/setup_root.sh`
 4. **Log out**, then **log in as `sysop`** and run `/tmp/setup_sysop.sh`.
-5. **Verify:** `docker ps`, then `telnet <server-ip> 7300` or open `http://<server-ip>:8080`.
+5. **Verify:** `docker ps` publishes user ports **23**, **7300**, and **7373** (to container 7300), node ports **3607** and **8001** (to container 8001), and web terminal **8080**. The live system does not support **7381**. That port is upgrade-only. See [Docs/Upgrade.md](Docs/Upgrade.md).
 
 Detailed instructions, SFTP examples, skimmer/RBN setup, and troubleshooting are in **[Docs/InstallationGuide.md](Docs/InstallationGuide.md)**.
 
@@ -31,9 +32,12 @@ Detailed instructions, SFTP examples, skimmer/RBN setup, and troubleshooting are
 
 | Port | Service |
 |------|---------|
+| 23 | Standard telnet. Host 23 is forwarded to container 7300 |
 | 7300 | DXSpider user telnet (cluster login) |
+| 7373 | Alternate user telnet. Host 7373 is forwarded to container 7300 |
+| 3607 | Incoming node port. Host 3607 is forwarded to container 8001 |
 | 8001 | DXSpider node port (cluster interconnect) |
-| 8080 | Web console (ttyd + Perl console) |
+| 8080 | Web terminal (ttyd + Perl console) |
 
 Adjust port mappings in `docker-compose.yml` if your environment requires different external ports.
 
@@ -85,10 +89,10 @@ See `motd` in this repo for more examples, and the [DXSpider User Manual](https:
 
 - Debian 13 VPS (tested on `6.12.x+deb13-amd64`)
 - Root access for initial setup
-- Outbound internet (Docker install, git clone of dx-spider)
+- Outbound internet (Docker install, git clone of EA3CV/dxspider)
 
 ## License and Upstream
 
-DXSpider itself is maintained upstream at [EA3CV/dx-spider](https://github.com/EA3CV/dx-spider). Configuration templates such as `DXVars.pm` retain their original copyright notices from the DXSpider project.
+DXSpider itself is maintained upstream at [EA3CV/dxspider](https://github.com/EA3CV/dxspider). Configuration templates such as `DXVars.pm` retain their original copyright notices from the DXSpider project.
 
 Install and deployment scripts in this repository are provided as-is for amateur radio sysops deploying a personal DX cluster node.

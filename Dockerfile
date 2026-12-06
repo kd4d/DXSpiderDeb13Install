@@ -20,7 +20,7 @@ RUN curl -sSL https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_6
 RUN useradd -m -u 1000 -s /bin/bash sysop
 
 # Clone DXSpider
-RUN git clone -b mojo https://github.com/EA3CV/dx-spider.git /spider \
+RUN git clone -b mojo https://github.com/EA3CV/dxspider.git /spider \
     && mkdir -p /spider/local /spider/local_data /spider/connect \
     && chown -R sysop:sysop /spider
 
@@ -44,7 +44,7 @@ exec perl -I/spider/local -I/spider/perl /spider/perl/cluster.pl\n\
 ' > /entrypoint.sh && chmod +x /entrypoint.sh
 
 WORKDIR /spider
-EXPOSE 7300 8080
+EXPOSE 7300 8001 8080
 USER sysop
 
 ENTRYPOINT ["/entrypoint.sh"]
