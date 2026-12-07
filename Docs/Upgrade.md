@@ -43,12 +43,14 @@ hPanel must allow TCP 22, 23, 7300, 7373, 3607, 8001, 8080, 80, and 443. It must
 
 After deploy, `docker ps` on the VPS should show the six production publishes plus `127.0.0.1:17381->17381/tcp`, and not `0.0.0.0:7381`.
 
-## Bad-list downloads
+## Example crontab
 
-Upstream (`cmd/Commands_en.hlp`) asks each node to choose its own download minute so every node does not fetch at the same time:
+The added lines are an example. Change the times. Each sysop can also change how often a group runs. Keplerian elements and `set/external_ip` are left out. The live VPS crontab is unchanged until the upgrade is applied. The full example is in the DXSpider-Docker repository, `build-940/docs/DEPLOY_BUILD940_VPS.md` §1a.
+
+Upstream (`cmd/Commands_en.hlp`) asks each node to choose its own bad-list download minute so every node does not fetch at the same time:
 
 > choose a random minute between 15 and 40
 
-The sample line uses minute **24**. Do not use 24. Do not give two downloads the same minute. The help text also says not to assume a download has finished before a later `load/bad*` job.
+Use a minute other than the sample minute **24**. Give each download its own minute. The help text also says not to assume a download has finished before a later `load/bad*` job.
 
-This node's lists download once a day in the 06:00 UTC hour, one minute each: **16, 18, 23, 26, 29, 30, 31, 37, 39, 40**. The loads run together at **06:50 UTC**, after the 06:40 download. The lines are in `spider/local_cmd/crontab` (see DEPLOY §1a). The live VPS crontab is unchanged until the upgrade is applied.
+In the example, bad lists run once a day in the 06:00 UTC hour, one minute each: **16, 18, 23, 26, 29, 30, 31, 37, 39, 40**. The loads run together at **06:50 UTC**. Weekly is enough if you want a longer interval. CTY.DAT is daily at **03:00 UTC**. USDB, the FCC callsign database, is weekly on Monday at **07:00 UTC**. `load/usdb` pauses the node for several minutes. Weekday `0` is Sunday and `6` is Saturday.
